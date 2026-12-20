@@ -1,0 +1,2 @@
+# Log directory for zigbee2mqtt (log_directory in configuration.yaml)
+d /var/log/zigbee2mqtt 0770 zigbee2mqtt zigbee2mqtt -

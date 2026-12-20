@@ -1,0 +1,20 @@
+[Unit]
+Description=zigbee2mqtt - Zigbee to MQTT bridge
+Documentation=https://www.zigbee2mqtt.io/guide/
+After=network-online.target mosquitto.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=zigbee2mqtt
+Group=zigbee2mqtt
+Environment=HOME=/var/lib/zigbee2mqtt
+Environment=ZIGBEE2MQTT_DATA=/var/lib/zigbee2mqtt
+WorkingDirectory=/var/lib/zigbee2mqtt
+StateDirectory=zigbee2mqtt
+ExecStart=/usr/bin/zigbee2mqtt
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

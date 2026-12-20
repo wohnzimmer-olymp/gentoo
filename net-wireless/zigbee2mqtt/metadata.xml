@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE pkgmetadata SYSTEM "https://www.gentoo.org/dtd/metadata.dtd">
+<pkgmetadata>
+  <maintainer type="project">
+    <email>olymp@wohnzimmer-olymp.local</email>
+    <name>Wohnzimmer Olymp Overlay</name>
+  </maintainer>
+  <longdescription lang="en">
+    zigbee2mqtt bridges Zigbee devices to MQTT, removing the need for vendor
+    proprietary bridges. It drives zigbee-herdsman (device communication)
+    through zigbee-herdsman-converters (device definitions) and maps the
+    Zigbee messages to MQTT topics, which integrates with the Olymp
+    smart-home MQTT setup.
+  </longdescription>
+  <upstream>
+    <remote-id type="github">Koenkk/zigbee2mqtt</remote-id>
+  </upstream>
+  <use>
+    <flag name="frontend">Enable the web frontend (port 8080) in the packaged configuration</flag>
+    <flag name="homeassistant">Enable the Home Assistant MQTT discovery integration in the packaged configuration</flag>
+    <flag name="systemd">Install the systemd service unit and tmpfiles log-directory setup</flag>
+  </use>
+  <upstream type="list">
+    <remote-id type="github">Koenkk/zigbee-herdsman</remote-id>
+    <remote-id type="github">Koenkk/zigbee-herdsman-converters</remote-id>
+  </upstream>
+</pkgmetadata>
