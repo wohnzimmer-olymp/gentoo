@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE pkgmetadata SYSTEM "https://www.gentoo.org/dtd/metadata.dtd">
+<pkgmetadata>
+  <maintainer type="project">
+    <email>olymp@wohnzimmer-olymp.local</email>
+    <name>Wohnzimmer Olymp Overlay</name>
+    <description>
+      Personal ebuild overlay for the Olymp smart-home project.
+      Contains self-built / patched packages used by the smart-home setup.
+    </description>
+  </maintainer>
+</pkgmetadata>

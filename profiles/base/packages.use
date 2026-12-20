@@ -1,0 +1,3 @@
+# Global USE defaults for this overlay.
+# Example (uncomment when the corresponding package exists):
+# >=net-misc/mosquitto-2 dev-openssl

@@ -1,0 +1,5 @@
+# Base profile defaults for the Olymp overlay.
+# Keep this minimal: an overlay should not override global flags.
+
+USE=""
+KEYWORDS=""
