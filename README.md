@@ -74,7 +74,7 @@ or similar.
 | Package | Needs | Why |
 |---|---|---|
 | `net-wireless/zigbee2mqtt` | `FEATURES="-network-sandbox"` (package.env) | Build resolves the whole pnpm dependency tree (incl. `zigbee-herdsman`, `zigbee2mqtt-frontend`) online, directly from the GitHub sources. |
-| | `>=net-libs/nodejs-22` | Upstream engines `^22.2 \|\| ^24 \|\| <=26.2`; pnpm downloads its lockfile-pinned `pnpm@11.26.0` via corepack. The tree currently also offers nodejs 26.x — pnpm ignores the engines mismatch by default, watch this on version bumps. |
+| | `>=net-libs/nodejs-22[npm]` | Upstream engines `^22.2 \|\| ^24 \|\| <=26.2`; the build fetches the lockfile-pinned `pnpm` (currently 11.26.0) via npm at compile time (Gentoo's nodejs strips corepack). The tree currently also offers nodejs 26.x — pnpm ignores the engines mismatch by default, watch this on version bumps. |
 | | service user/group | `acct-user/zigbee2mqtt` + `acct-group/zigbee2mqtt` are created by this overlay (no upstream Gentoo package provides them). |
 | `acct-user/zigbee2mqtt`, `acct-group/zigbee2mqtt` | nothing extra | Standard `acct-*` eclasses; omit `LICENSE` like upstream acct ebuilds (Public-Domain is rejected by the default `ACCEPT_LICENSE`). |
 

@@ -15,7 +15,7 @@ KEYWORDS="~amd64 ~arm64"
 IUSE="+frontend homeassistant +systemd"
 
 # NOTE: this ebuild builds *directly* from the Koenkk GitHub sources. That
-# means pnpm (via corepack, pinned to pnpm@11.26.0 by the packageManager
+# means pnpm (bootstrapped via npm, pinned to pnpm@11.26.0 by the packageManager
 # field), the whole dependency tree (zigbee-herdsman, zigbee-herdsman-converters,
 # ...) and the zigbee2mqtt-frontend release are downloaded at build time, so
 # the network sandbox must be disabled for this package on the Gentoo host:
@@ -24,7 +24,7 @@ IUSE="+frontend homeassistant +systemd"
 #       net-wireless/zigbee2mqtt    network.conf
 #   /etc/portage/env/network.conf:
 #       FEATURES="-network-sandbox"
-DEPEND=">=net-libs/nodejs-22"
+DEPEND=">=net-libs/nodejs-22[npm]"
 RDEPEND="
 	>=net-libs/nodejs-22
 	acct-group/zigbee2mqtt
@@ -52,14 +52,22 @@ src_prepare() {
 }
 
 src_compile() {
-	# corepack resolves the pnpm version from the packageManager field.
-	# Downloads go to a throwaway cache, never into ${D}.
-	export COREPACK_HOME="${T}/corepack"
-	export COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+	# Gentoo's net-libs/nodejs ships npm but deliberately strips corepack,
+	# so bootstrap the exact pnpm upstream pins (its packageManager field).
+	local pnpm_ver
+	pnpm_ver=$(sed -n 's/.*"packageManager": "pnpm@\([^"]*\)".*/\1/p' package.json)
+	[[ -n ${pnpm_ver} ]] || die "could not read pnpm version from package.json"
+
 	export npm_config_audit=false npm_config_fund=false CI=1
+	local pnpm_dir="${T}/pnpm"
+	npm install --prefix "${pnpm_dir}" --no-progress \
+		"pnpm@${pnpm_ver}" || die "fetching pnpm failed (network access required? see header)"
+
+	local pnpm="${pnpm_dir}/bin/pnpm"
+	[[ -x ${pnpm} ]] || die "pnpm bootstrap failed"
 	(
-		corepack pnpm install --frozen-lockfile &&
-		corepack pnpm run build
+		"${pnpm}" install --frozen-lockfile &&
+		"${pnpm}" run build
 	) || die "pnpm install/build failed (network access required? see header)"
 }
 
