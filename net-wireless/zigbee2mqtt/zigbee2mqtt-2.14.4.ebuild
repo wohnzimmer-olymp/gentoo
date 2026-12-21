@@ -24,9 +24,22 @@ IUSE="+frontend homeassistant +systemd"
 #       net-wireless/zigbee2mqtt    network.conf
 #   /etc/portage/env/network.conf:
 #       FEATURES="-network-sandbox"
-DEPEND=">=net-libs/nodejs-22[npm]"
+# Mirror upstream package.json engines: "node": "^22.2.0 || ^24 || <=26.2".
+# net-libs/nodejs is slot 0, so emerge will replace (downgrade) an installed
+# 26.13.x with the newest allowed version (currently a 24.x) automatically.
+DEPEND="
+	|| (
+		( >=net-libs/nodejs-22.2.0[npm] <net-libs/nodejs-23[npm] )
+		( >=net-libs/nodejs-24[npm] <net-libs/nodejs-25[npm] )
+		( >=net-libs/nodejs-26[npm] <=net-libs/nodejs-26.2[npm] )
+	)
+"
 RDEPEND="
-	>=net-libs/nodejs-22
+	|| (
+		( >=net-libs/nodejs-22.2.0 <net-libs/nodejs-23 )
+		( >=net-libs/nodejs-24 <net-libs/nodejs-25 )
+		( >=net-libs/nodejs-26 <=net-libs/nodejs-26.2 )
+	)
 	acct-group/zigbee2mqtt
 	acct-user/zigbee2mqtt
 	systemd? ( sys-apps/systemd )
