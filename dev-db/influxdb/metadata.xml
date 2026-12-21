@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE pkgmetadata SYSTEM "https://www.gentoo.org/dtd/metadata.dtd">
+<pkgmetadata>
+	<maintainer type="project">
+		<email>olymp@wohnzimmer-olymp.local</email>
+		<name>Wohnzimmer Olymp Overlay</name>
+	</maintainer>
+	<longdescription lang="en">
+		InfluxDB is an open source time series database with no external
+		dependencies. It is useful for recording metrics, events, and
+		performing analytics.
+
+		This overlay only carries the -r1 revision of 2.7.11, which is the
+		last open-source InfluxDB 2.x release. It exists solely to work around
+		a go regression (golang/go#83126): the cgo link check added in go 1.26.11
+		and 1.27.4 rejects rust static libraries because their objects carry
+		embedded LLVM bitcode sections (".llvmbc" on linux/arm64), which made
+		dev-db/influxdb fail during the compile phase. The -r1 ebuild strips
+		those sections from the built libflux archives before go links them.
+		Go 1.27.5 / 1.26.12 accept these sections again, so once those releases
+		are stable on the host this ebuild can be dropped.
+	</longdescription>
+	<upstream>
+		<remote-id type="github">influxdata/influxdb</remote-id>
+	</upstream>
+</pkgmetadata>
