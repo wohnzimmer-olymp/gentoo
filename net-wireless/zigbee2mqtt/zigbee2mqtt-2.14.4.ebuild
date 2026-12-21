@@ -82,7 +82,7 @@ src_install() {
 	# Keep the whole pnpm tree intact: cli.js resolves its node_modules
 	# relative to its own location.
 	dodir "/${app}"
-	cp -a node_modules dist lib "${ED}${app}/" || die
+	cp -a node_modules dist lib "${D}/${app}/" || die
 
 	into "/${app}"
 	doins package.json index.js
