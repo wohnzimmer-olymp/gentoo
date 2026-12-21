@@ -60,11 +60,16 @@ src_compile() {
 
 	export npm_config_audit=false npm_config_fund=false CI=1
 	local pnpm_dir="${T}/pnpm"
-	npm install --prefix "${pnpm_dir}" --no-progress \
-		"pnpm@${pnpm_ver}" || die "fetching pnpm failed (network access required? see header)"
+	npm install --global --prefix "${pnpm_dir}" --cache "${T}/npm-cache" \
+		--no-progress "pnpm@${pnpm_ver}" || die "fetching pnpm failed (network access required? see header)"
 
 	local pnpm="${pnpm_dir}/bin/pnpm"
-	[[ -x ${pnpm} ]] || die "pnpm bootstrap failed"
+	if [[ ! -x ${pnpm} ]]; then
+		# npm may honour a prefix from a global npmrc; dump what it did
+		einfo "Contents of ${pnpm_dir}:"
+		find "${pnpm_dir}" -maxdepth 4 || true
+		die "pnpm bootstrap failed"
+	fi
 	(
 		"${pnpm}" install --frozen-lockfile &&
 		"${pnpm}" run build
