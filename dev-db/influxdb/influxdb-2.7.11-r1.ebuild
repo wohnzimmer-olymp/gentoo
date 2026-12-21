@@ -257,33 +257,104 @@ src_compile() {
 
 	# NOTE(golang/go#83126): go >= 1.26.11 / >= 1.27.4 refuses any static archive
 	# reachable through a cgo "-L" dir whose objects carry LLVM LTO/bitcode
-	# sections (".llvmbc" on linux/arm64). rust's prebuilt stdlib archives always
-	# do, so linking the cgo binding in flux/libflux/go/libflux fails with
-	#   disallowed LTO section ".llvmbc" in pkg-config --libs
-	# Fixed upstream in go 1.27.5 / 1.26.12; dev-lang/go-1.27.4 is what is
-	# stable on arm64 here, so strip the sections from the libflux archives
-	# *after* cargo built them and *before* "ego generate"/"ego install" copies
-	# libflux.a into the go pkgconfig cache.
-	local ocbflux
-	if [[ -x ${CHOST}-objcopy ]]; then
-		ocbflux=${CHOST}-objcopy
+	# sections (".llvmbc" on linux/arm64); rust emits them for cross-language
+	# LTO, which this cgo link never uses. Go 1.27.4 has no opt-out and names
+	# only one offending section per run. Fixed upstream in go 1.27.5 / 1.26.12;
+	# dev-lang/go-1.27.4 is what is stable on arm64 here, so clean up here.
+	#
+	# The archive go inspects is *not* the cargo output: the vendored
+	# pkg-config@v0.2.11 tool compiles/caches libflux.a itself as
+	# ${T}/go-build/pkgconfig/<CT>/lib/libflux-<sha256>.a (the hash changes
+	# per build; that cargo run is the "Finished release profile ... in 4m 37s"
+	# seen under "ego install"), *after* cargo_src_compile -- which is why
+	# stripping only target/release/ left the error identical except for the
+	# hash. So wrap PKG_CONFIG: let the real tool build flux and compute its
+	# flags, then strip every ".llvm*" section out of every archive inside the
+	# "-L" dirs it just reported *before* printing them to go. The flux target
+	# tree is stripped up front as well, in case the copy is made before the
+	# next pkg-config query.
+	local ocbflux ocbreadelf
+	if command -v "${CHOST}-objcopy" >/dev/null; then
+		ocbflux="${CHOST}-objcopy"
 	else
 		ocbflux=objcopy
 	fi
-	shopt -s nullglob
-	local fluxarch fluxarchs=(
-		"${WORKDIR}"/go-mod/github.com/influxdata/flux@*/libflux/target/release/*.a
-	)
-	[[ ${#fluxarchs[@]} -gt 0 ]] || die "no libflux archive to strip, target layout changed"
-	for fluxarch in "${fluxarchs[@]}"; do
-		"${ocbflux}" --remove-section=.llvmbc --remove-section=.llvmcmd \
-			--remove-section=.llvmembed --remove-section=.llvmfixup "${fluxarch}" || die
+	if command -v "${CHOST}-readelf" >/dev/null; then
+		ocbreadelf="${CHOST}-readelf"
+	else
+		ocbreadelf=readelf
+	fi
+
+	# (a) best effort on the cargo output (also covers thin archives)
+	flux_strip_llvm() {
+		local _archive _sections _section
+		for _archive in "$@"; do
+			_sections="$("${ocbreadelf}" -S "${_archive}" 2>/dev/null \
+				| grep -oE '\.llvm[a-zA-Z0-9_]*' | sort -u)"
+			[[ -z ${_sections} ]] && continue
+			for _section in ${_sections}; do
+				"${ocbflux}" --remove-section="${_section}" "${_archive}" \
+					|| ewarn "objcopy could not strip ${_section} from ${_archive}"
+			done
+			if "${ocbreadelf}" -S "${_archive}" 2>/dev/null \
+				| grep -qE '\.llvm[a-zA-Z0-9_]*'; then
+				ewarn "QA: ${_archive} still carries .llvm* sections"
+			fi
+		done
+	}
+	shopt -s globstar nullglob
+	local fluxartifact
+	for fluxartifact in "${WORKDIR}"/go-mod/github.com/influxdata/flux@*/libflux/target/release/**/*.{a,o}; do
+		flux_strip_llvm "${fluxartifact}"
 	done
-	shopt -u nullglob
+	shopt -u globstar nullglob
 
 	cd "${S}" || die
 
-	export PKG_CONFIG="${WORKDIR}/go-mod/github.com/influxdata/pkg-config@v0.2.11/pkg-config"
+	# (b) the actual fix: PKG_CONFIG wrapper. Quoted heredoc + env vars, so
+	# nothing inside the script expands at ebuild-parse time (the first
+	# attempt used an unquoted heredoc and produced a broken script).
+	local flux_pkgconfig_real="${WORKDIR}/go-mod/github.com/influxdata/pkg-config@v0.2.11/pkg-config"
+	[[ -x ${flux_pkgconfig_real} ]] || die "vendored pkg-config binary not found: ${flux_pkgconfig_real}"
+	export FLUX_PKGCONFIG_REAL="${flux_pkgconfig_real}"
+	export FLUX_STRIP_OBJCOPY="${ocbflux}"
+	export FLUX_STRIP_READEF="${ocbreadelf}"
+	cat > "${T}/pkgconfig-strip-llvm" <<'_EOF_'
+#!/bin/bash
+# golang/go#83126 work-around: clean LLVM bitcode/LTO sections out of every
+# static archive in the "-L" dirs the real pkg-config just reported (its
+# libflux cache), before go inspects those dirs for the cgo link.
+set -u
+status=0
+out="$("${FLUX_PKGCONFIG_REAL}" "$@")" || status=$?
+
+flux_strip_dir() {
+	local _a _secs _s
+	[[ -d ${1} ]] || return 0
+	while IFS= read -r -d '' _a; do
+		_secs="$("${FLUX_STRIP_READEF}" -S "${_a}" 2>/dev/null | grep -oE '\.llvm[a-zA-Z0-9_]*' | sort -u)"
+		[[ -z ${_secs} ]] && continue
+		for _s in ${_secs}; do
+			"${FLUX_STRIP_OBJCOPY}" --remove-section="${_s}" "${_a}" \
+				|| echo "pkgconfig-strip-llvm: could not remove ${_s} from ${_a}" >&2
+		done
+		if "${FLUX_STRIP_READEF}" -S "${_a}" 2>/dev/null | grep -qE '\.llvm[a-zA-Z0-9_]*'; then
+			echo "pkgconfig-strip-llvm: WARNING: ${_a} still carries .llvm* sections" >&2
+		fi
+	done < <(find "${1}" -type f -name '*.a' -print0 2>/dev/null)
+}
+
+if [[ ${status} -eq 0 ]]; then
+	while read -r _dir; do
+		[[ -n ${_dir} ]] && flux_strip_dir "${_dir}"
+	done < <(printf '%s\n' "${out}" | tr ' ' '\n' | sed -n 's/^-L//p')
+fi
+
+[[ -n ${out} ]] && printf '%s\n' "${out}"
+exit "${status}"
+_EOF_
+	chmod +x "${T}/pkgconfig-strip-llvm" || die
+	export PKG_CONFIG="${T}/pkgconfig-strip-llvm"
 	ego generate ./static
 	GOBIN="${S}/bin" \
 		ego install \
